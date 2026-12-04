@@ -4,3 +4,6 @@
 [submodule "CMSIS/Device/ST/STM32F7xx"]
 	path = CMSIS/Device/ST/STM32F7xx
 	url = https://github.com/7ingsong/cmsis-device-f7.git
+[submodule "STM32_USB_Device_Library"]
+	path = STM32_USB_Device_Library
+	url = https://github.com/7ingsong/stm32-mw-usb-device.git

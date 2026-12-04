@@ -1,7 +1,7 @@
 OUTPUT_DIR ?= build
 TOOLCHAIN_FILE := $(CURDIR)/cubeide-gcc.cmake   # absolute: a relative -DCMAKE_TOOLCHAIN_FILE makes cmake warn "unused-cli" on re-runs
 
-# builds the libraries (and the blinky example in example/) with the toolchain from cubeide-gcc.cmake
+# builds the libraries (and the examples in example/, example_usb_cdc/) with the toolchain from cubeide-gcc.cmake
 compile: release
 
 release:
@@ -16,7 +16,10 @@ debug:
 example:
 	$(MAKE) -C example compile
 
+example_usb_cdc:
+	$(MAKE) -C example_usb_cdc compile
+
 clean:
 	rm -rf $(OUTPUT_DIR)
 
-.PHONY: compile release debug example clean
+.PHONY: compile release debug example example_usb_cdc clean

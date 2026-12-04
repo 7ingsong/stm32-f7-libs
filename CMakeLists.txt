@@ -1,4 +1,4 @@
-# STM32F7 CMake libraries: CMSIS-Core/Device + startup + HAL/LL drivers.
+# STM32F7 CMake libraries: CMSIS-Core/Device + startup + HAL/LL drivers + USB Device Library.
 #
 # Used from a project (this repository is the `libs` git submodule):
 #
@@ -19,6 +19,12 @@ if(NOT DEFINED STM32F7_HAL_CONF_DIR)                 # directory holding stm32f7
 endif()
 if(NOT DEFINED STM32F7_USE_LL_DRIVER)                 # LL drivers (stm32f7xx_ll_*.c) into the library
     set(STM32F7_USE_LL_DRIVER ON)
+endif()
+if(NOT DEFINED STM32F7_LIBS_USB)                      # build the USB Device Library
+    set(STM32F7_LIBS_USB ON)
+endif()
+if(NOT DEFINED STM32F7_USB_CONF_DIR)                  # directory holding usbd_conf.h
+    set(STM32F7_USB_CONF_DIR "${CMAKE_CURRENT_SOURCE_DIR}/conf")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -102,6 +108,40 @@ target_link_libraries(STM32F7xx_HAL_Driver PUBLIC CMSIS)
 # One section per function / variable so that --gc-sections can drop unused HAL code
 target_compile_options(STM32F7xx_HAL_Driver PRIVATE -ffunction-sections -fdata-sections)
 
+# ---------------------------------------------------------------------------
+# STM32 USB Device Library (git submodule: 7ingsong/stm32-mw-usb-device V2.11.7)
+# Core + every class; the *_template.c files (descriptors, class interfaces, LL glue)
+# belong to the application - see example_usb_cdc/.
+# ---------------------------------------------------------------------------
+if(STM32F7_LIBS_USB)
+    set(STM32F7_USB_DEVICE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/STM32_USB_Device_Library")
+    if(NOT EXISTS "${STM32F7_USB_DEVICE_DIR}/Core/Inc/usbd_core.h")
+        message(FATAL_ERROR "STM32_USB_Device_Library is empty - run: git submodule update --init --recursive")
+    endif()
+
+    file(GLOB STM32F7_USB_CLASS_SOURCES CONFIGURE_DEPENDS "${STM32F7_USB_DEVICE_DIR}/Class/*/Src/*.c")
+    list(FILTER STM32F7_USB_CLASS_SOURCES EXCLUDE REGEX "_template\\.c$")
+    list(FILTER STM32F7_USB_CLASS_SOURCES EXCLUDE REGEX "/usbd_billboard\\.c$")   # needs the application's usbd_desc.h
+    file(GLOB STM32F7_USB_CLASS_INCLUDES "${STM32F7_USB_DEVICE_DIR}/Class/*/Inc")
+
+    add_library(STM32_USB_Device_Library STATIC
+        "${STM32F7_USB_DEVICE_DIR}/Core/Src/usbd_core.c"
+        "${STM32F7_USB_DEVICE_DIR}/Core/Src/usbd_ctlreq.c"
+        "${STM32F7_USB_DEVICE_DIR}/Core/Src/usbd_ioreq.c"
+        ${STM32F7_USB_CLASS_SOURCES})
+
+    target_include_directories(STM32_USB_Device_Library PUBLIC
+        "${STM32F7_USB_DEVICE_DIR}/Core/Inc"
+        ${STM32F7_USB_CLASS_INCLUDES}
+        "${STM32F7_USB_CONF_DIR}")                    # usbd_conf.h - builds the library AND the application
+    # HAL (stm32f7xx_hal.h via usbd_conf.h, and the PCD driver used by the application's usbd_conf.c)
+    target_link_libraries(STM32_USB_Device_Library PUBLIC STM32F7xx_HAL_Driver)
+    target_compile_options(STM32_USB_Device_Library PRIVATE -ffunction-sections -fdata-sections)
+endif()
+
 if(STM32F7_LIBS_STANDALONE AND STM32F7_LIBS_EXAMPLE)
     add_subdirectory(example)
+    if(STM32F7_LIBS_USB)
+        add_subdirectory(example_usb_cdc)
+    endif()
 endif()
