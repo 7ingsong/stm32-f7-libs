@@ -1,0 +1,6 @@
+[submodule "STM32F7xx_HAL_Driver"]
+	path = STM32F7xx_HAL_Driver
+	url = https://github.com/7ingsong/stm32f7xx-hal-driver.git
+[submodule "CMSIS/Device/ST/STM32F7xx"]
+	path = CMSIS/Device/ST/STM32F7xx
+	url = https://github.com/7ingsong/cmsis-device-f7.git
