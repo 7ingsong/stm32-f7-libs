@@ -4,9 +4,10 @@
   * @brief   CDC ACM (virtual COM port) class interface, CubeMX-style.
   *          Based on STM32_USB_Device_Library/Class/CDC/Src/usbd_cdc_if_template.c
   *
-  *          The USB OTG core moves the packets itself between the endpoints and
-  *          the buffers below, so with the Cortex-M7 D-cache enabled the buffers
-  *          must be maintained (they are 32-byte aligned and own whole cache lines).
+  *          The OTG_FS core is used without DMA (dma_enable = 0 in usbd_conf.c): the CPU moves
+  *          every packet between the FIFO and the buffers below, so no D-cache maintenance is
+  *          needed. Only when the USB core accesses RAM by itself (OTG_HS with DMA) buffers
+  *          must be cache-maintained or non-cacheable.
   ******************************************************************************
   * @attention
   *
@@ -24,15 +25,11 @@
 #include "usbd_cdc_if.h"
 #include "usb_device.h"
 
-/* Private defines -----------------------------------------------------------*/
-#define CDC_RX_BUFFER_SIZE   ((CDC_OUT_DATA_SIZE + 31U) & ~31U)
-#define CDC_TX_BUFFER_SIZE   ((CDC_IN_DATA_SIZE + 31U) & ~31U)
-
 /* Private variables ---------------------------------------------------------*/
-/* Buffer received from the host (written by the USB core) */
-__attribute__((aligned(32))) static uint8_t UserRxBufferFS[CDC_RX_BUFFER_SIZE];
-/* Buffer transmitted to the host (read by the USB core) */
-__attribute__((aligned(32))) static uint8_t UserTxBufferFS[CDC_TX_BUFFER_SIZE];
+/* Buffer received from the host */
+static uint8_t UserRxBufferFS[CDC_OUT_DATA_SIZE];
+/* Buffer transmitted to the host */
+static uint8_t UserTxBufferFS[CDC_IN_DATA_SIZE];
 
 static USBD_CDC_LineCodingTypeDef linecoding =
 {
@@ -138,10 +135,6 @@ int8_t CDC_Control_FS(uint8_t cmd, uint8_t *pbuf, uint16_t length)
   */
 int8_t CDC_Receive_FS(uint8_t *Buf, uint32_t *Len)
 {
-  /* The USB core wrote the packet directly into RAM: drop the stale D-cache lines
-   * before the CPU looks at them */
-  SCB_InvalidateDCache_by_Addr((uint32_t *)UserRxBufferFS, (int32_t)CDC_RX_BUFFER_SIZE);
-
   /* Application hook (echo in this example) */
   (void)CDC_Receive_Callback(Buf, Len);
 
@@ -192,10 +185,8 @@ uint8_t CDC_Transmit_FS(uint8_t *Buf, uint16_t Len)
     return USBD_BUSY;
   }
 
-  /* Copy so that the caller's buffer can be reused right away, and push the data
-   * to RAM for the USB core (D-cache) */
+  /* Copy so that the caller's buffer can be reused right away */
   memcpy(UserTxBufferFS, Buf, Len);
-  SCB_CleanDCache_by_Addr((uint32_t *)UserTxBufferFS, (int32_t)CDC_TX_BUFFER_SIZE);
 
   (void)USBD_CDC_SetTxBuffer(&hUsbDeviceFS, &UserTxBufferFS[0], Len);
   __set_PRIMASK(primask);

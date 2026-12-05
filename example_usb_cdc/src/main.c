@@ -19,41 +19,29 @@
  * Si5351 ...) drives OSC_IN: RCC_HSE_BYPASS is used instead of RCC_HSE_ON. */
 #define HSE_BYPASS 0
 
-#define LED_PIN        GPIO_PIN_0
-#define LED_GPIO_PORT  GPIOB
 
 static void SystemClock_Config(void);
 
 int main(void)
 {
-    GPIO_InitTypeDef gpio = {0};
     uint32_t tick = 0;
 
     HAL_Init();
 
-    /* Cortex-M7 caches. USB packets are copied through the maintained buffers in
-     * usbd_cdc_if.c, so the USB core is fine with this - for your own DMA buffers see
-     * the note in example/src/main.c. */
+    /* Cortex-M7 caches. USB needs nothing special here (no DMA: the CPU moves the packets,
+     * see usbd_cdc_if.c) - for your own DMA buffers see the note in example/src/main.c. */
     SCB_EnableICache();
     SCB_EnableDCache();
 
     SystemClock_Config();
 
-    __HAL_RCC_GPIOB_CLK_ENABLE();
-    gpio.Pin   = LED_PIN;
-    gpio.Mode  = GPIO_MODE_OUTPUT_PP;
-    gpio.Pull  = GPIO_NOPULL;
-    gpio.Speed = GPIO_SPEED_FREQ_LOW;
-    HAL_GPIO_Init(LED_GPIO_PORT, &gpio);
 
     MX_USB_Device_Init();
-
     for (;;)
     {
         char line[32];
         int len;
 
-        HAL_GPIO_TogglePin(LED_GPIO_PORT, LED_PIN);
         len = snprintf(line, sizeof(line), "tick %lu\r\n", (unsigned long)tick++);
         if (len > 0)
         {

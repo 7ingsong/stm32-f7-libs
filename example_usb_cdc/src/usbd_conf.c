@@ -189,6 +189,13 @@ USBD_StatusTypeDef USBD_LL_Init(USBD_HandleTypeDef *pdev)
     return USBD_FAIL;
   }
 
+  /* FIFO sizing - mandatory: USB_DevInit() zeroes the TX FIFO sizes. The OTG_FS core has
+   * 320 x 32-bit words (1.25 KB): RX FIFO 128, TX EP0 64, TX EP1 (CDC data IN) 128.
+   * Without it the IN endpoint has no FIFO memory and the FIFO-empty interrupt storms. */
+  (void)HAL_PCDEx_SetRxFiFo(&hpcd_USB_OTG_FS, 0x80);
+  (void)HAL_PCDEx_SetTxFiFo(&hpcd_USB_OTG_FS, 0, 0x40);
+  (void)HAL_PCDEx_SetTxFiFo(&hpcd_USB_OTG_FS, 1, 0x80);
+
   return USBD_OK;
 }
 

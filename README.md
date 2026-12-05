@@ -94,7 +94,7 @@ stack stays in the project (the `*_template.c` files of the library are the star
 
 | Project file | Role |
 |---|---|
-| `usbd_conf.c` | PCD glue: `USBD_LL_*` on top of `HAL_PCD_*`, `HAL_PCD_MspInit` (PA11/PA12, clock, NVIC) |
+| `usbd_conf.c` | PCD glue: `USBD_LL_*` on top of `HAL_PCD_*`, `HAL_PCD_MspInit` (PA11/PA12, clock, NVIC), **FIFO sizing** (`HAL_PCDEx_SetRxFiFo/SetTxFiFo`) |
 | `usbd_desc.c/.h` | device / string descriptors (`USBD_DescriptorsTypeDef`) |
 | `usbd_<class>_if.c/.h` | class interface: endpoints, `USBD_<CLASS>_ItfTypeDef` callbacks, e.g. `CDC_Transmit_FS()` |
 | `usb_device.c/.h` | `USBD_HandleTypeDef`, `USBD_Init` + `USBD_RegisterClass` + `USBD_Start` |
@@ -110,9 +110,15 @@ them into your project and change VID/PID/strings in `usbd_desc.c`.
   and needs the `_end` / `_estack` / `_Min_Stack_Size` symbols of the linker script.
 * `HAL_PCD_MODULE_ENABLED` (and `HAL_HCD_MODULE_ENABLED` for host) must be on in the HAL
   configuration - the default one has everything enabled.
-* The USB core moves packets itself between the endpoints and RAM: with the D-cache enabled,
-  USB buffers need `SCB_CleanDCache_by_Addr` / `SCB_InvalidateDCache_by_Addr` (see
-  `example_usb_cdc/src/usbd_cdc_if.c`) or a non-cacheable MPU region.
+* FIFO sizing is mandatory and belongs to `usbd_conf.c`: `USB_DevInit()` zeroes the TX FIFO
+  sizes, and the OTG_FS core has only 320 x 32-bit words (1.25 KB). Without
+  `HAL_PCDEx_SetRxFiFo/SetTxFiFo` the device still enumerates (EP0), but the first IN transfer
+  has no FIFO memory and the FIFO-empty interrupt storms - the main loop starves and nothing is
+  ever sent - the CPU then lives in `OTG_FS_IRQHandler`.
+* With `dma_enable = 0` (always, for OTG_FS) the CPU moves every packet between the FIFO and
+  RAM (`USB_ReadPacket` / `USB_WritePacket`), so no D-cache maintenance is needed - and
+  *invalidating* the RX buffer throws away the freshly received bytes. Only OTG_HS with DMA
+  requires cache-maintained or non-cacheable buffers.
 * `USBD_DEBUG_LEVEL > 0` prints through `printf` - the project then needs `_write()`
   (`Startup/syscalls.c` provides a weak one calling `__io_putchar()`).
 

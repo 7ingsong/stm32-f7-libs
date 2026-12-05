@@ -16,8 +16,8 @@ defaults (`libs/conf/`) - the blinky in `../example` shows how to use a project-
 |---|---|
 | `src/usb_device.c`, `inc/usb_device.h` | stack handle, `MX_USB_Device_Init()`: descriptors, class registration, start |
 | `src/usbd_desc.c`, `inc/usbd_desc.h` | device and string descriptors (VID/PID, strings) |
-| `src/usbd_cdc_if.c`, `inc/usbd_cdc_if.h` | CDC class interface: `CDC_Transmit_FS()`, `CDC_Receive_Callback()`, line coding; D-cache maintenance of the packet buffers |
-| `src/usbd_conf.c` | PCD glue (`USBD_LL_*` → `HAL_PCD_*`), pins / clock / NVIC in `HAL_PCD_MspInit()` |
+| `src/usbd_cdc_if.c`, `inc/usbd_cdc_if.h` | CDC class interface: `CDC_Transmit_FS()`, `CDC_Receive_Callback()`, line coding |
+| `src/usbd_conf.c` | PCD glue (`USBD_LL_*` → `HAL_PCD_*`), pins / clock / NVIC in `HAL_PCD_MspInit()`, FIFO sizing (`HAL_PCDEx_SetRxFiFo/SetTxFiFo` - mandatory, the OTG_FS core has 320 words) |
 | `src/stm32f7xx_it.c` | `SysTick_Handler` (→ `HAL_IncTick`), `OTG_FS_IRQHandler` (→ `HAL_PCD_IRQHandler`) |
 
 `CMakeLists.txt` defines `USE_USB_FS` for the glue and links `STM32_USB_Device_Library`.
@@ -32,6 +32,7 @@ make compile      # build/stm32f722_cdc.elf/.bin/.hex
 make upload       # openocd + ST-Link
 ```
 
-Tested on hardware? Not yet - it builds and links (23 KB of code with the USB stack); if the
-host does not enumerate it, check the 8 MHz HSE assumption (`HSE_BYPASS` in `src/main.c`,
-`HSE_VALUE` in `libs/conf/stm32f7xx_hal_conf.h`) first.
+Tested on an STM32F722 board (Release build, 23 KB of code): enumerates as `/dev/cu.usbmodem*`,
+prints the `tick` lines and echoes. If the host does not enumerate it, check the USB cable first
+(charge-only cables happen), then the 8 MHz HSE assumption (`HSE_BYPASS` in `src/main.c`,
+`HSE_VALUE` in `libs/conf/stm32f7xx_hal_conf.h`).
