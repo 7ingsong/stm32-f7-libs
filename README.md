@@ -96,7 +96,7 @@ stack stays in the project (the `*_template.c` files of the library are the star
 |---|---|
 | `usbd_conf.c` | PCD glue: `USBD_LL_*` on top of `HAL_PCD_*`, `HAL_PCD_MspInit` (PA11/PA12, clock, NVIC), **FIFO sizing** (`HAL_PCDEx_SetRxFiFo/SetTxFiFo`) |
 | `usbd_desc.c/.h` | device / string descriptors (`USBD_DescriptorsTypeDef`) |
-| `usbd_<class>_if.c/.h` | class interface: endpoints, `USBD_<CLASS>_ItfTypeDef` callbacks, e.g. `CDC_Transmit_FS()` |
+| `usbd_<class>_if.c/.h` | class interface: endpoints, `USBD_<CLASS>_ItfTypeDef` callbacks, RX/TX queues to the application (`CDC_Read_FS()` / `CDC_Send_FS()`) |
 | `usb_device.c/.h` | `USBD_HandleTypeDef`, `USBD_Init` + `USBD_RegisterClass` + `USBD_Start` |
 | `stm32f7xx_it.c` | `OTG_FS_IRQHandler()` → `HAL_PCD_IRQHandler(&hpcd_USB_OTG_FS)` |
 
@@ -121,6 +121,9 @@ them into your project and change VID/PID/strings in `usbd_desc.c`.
   requires cache-maintained or non-cacheable buffers.
 * `USBD_DEBUG_LEVEL > 0` prints through `printf` - the project then needs `_write()`
   (`Startup/syscalls.c` provides a weak one calling `__io_putchar()`).
+* Class requests without a data stage (e.g. `SET_CONTROL_LINE_STATE`, the DTR/RTS bits in
+  `wValue`) are passed to the `Control()` callback as the setup packet itself: `wValue` is at
+  `pbuf[2..3]`, not `pbuf[0]`.
 
 ## Building the libraries standalone
 

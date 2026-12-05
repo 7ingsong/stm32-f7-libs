@@ -41,7 +41,17 @@ extern "C" {
 #define CDC_IN_DATA_SIZE                            64U    /* Max packet size of the IN endpoint  */
 #define CDC_OUT_DATA_SIZE                           64U    /* Max packet size of the OUT endpoint */
 
+/* Byte queues between the USB interrupt and the application (powers of two) */
+#define CDC_RX_RING_SIZE                            512U   /* received bytes waiting for CDC_Read_FS()   */
+#define CDC_TX_RING_SIZE                            1024U  /* bytes queued by CDC_Send_FS() waiting for USB */
+
 /* Exported macro ------------------------------------------------------------*/
+/* Exported variables --------------------------------------------------------*/
+extern volatile uint32_t CDC_RxBytes;      /* bytes received from the host     */
+extern volatile uint32_t CDC_TxBytes;      /* bytes handed to the USB stack    */
+extern volatile uint32_t CDC_RxOverruns;   /* packets dropped because the RX queue was full */
+extern volatile uint8_t  CDC_DTR;         /* host has the port open (DTR); data sent before that is lost */
+
 /* Exported functions ------------------------------------------------------- */
 extern USBD_CDC_ItfTypeDef USBD_Interface_fops_FS;
 
@@ -51,12 +61,11 @@ int8_t  CDC_Control_FS(uint8_t cmd, uint8_t *pbuf, uint16_t length);
 int8_t  CDC_Receive_FS(uint8_t *Buf, uint32_t *Len);
 int8_t  CDC_TransmitCplt_FS(uint8_t *Buf, uint32_t *Len, uint8_t epnum);
 
-/* Application interface: send data to the host (copied into the TX buffer,
- * returns USBD_BUSY while a previous packet is still being transmitted) and
- * the receive hook (called from the USB interrupt with the received data). */
-uint8_t CDC_Transmit_FS(uint8_t *Buf, uint16_t Len);
-int8_t  CDC_Receive_Callback(uint8_t *Buf, uint32_t *Len);
-int8_t  CDC_TransmitCplt_Callback(uint8_t *Buf, uint32_t *Len, uint8_t epnum);
+/* Application interface (main loop) */
+int32_t CDC_Read_FS(uint8_t *Buf, uint16_t Len);             /* bytes received from the host, 0 if none */
+int32_t CDC_Send_FS(const uint8_t *Buf, uint16_t Len);       /* queue bytes for the host, 0 on success, -1 if full */
+void    CDC_TxFlush_FS(void);                                /* send the next queued packet; call regularly from the main loop */
+void    CDC_TxClear_FS(void);                               /* drop the bytes still queued for the host */
 
 #ifdef __cplusplus
 }
