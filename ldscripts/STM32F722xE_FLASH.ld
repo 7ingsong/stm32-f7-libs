@@ -176,13 +176,13 @@ SECTIONS
    * Un-comment to enable; neither is initialised by the startup code, so only use
    * them for data you initialise yourself (and never hand DTCM buffers to DMA). */
 
-  /* .dtcmram_bss (NOLOAD) :
+  .dtcmram_bss (NOLOAD) :
   {
     . = ALIGN(4);
     *(.dtcmram_bss)
     *(.dtcmram_bss*)
     . = ALIGN(4);
-  } >DTCMRAM */
+  } >DTCMRAM
 
   /* .itcmram_text :
   {
